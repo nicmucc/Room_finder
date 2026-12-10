@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flat Hunt Geneva</title>
+  <meta name="description" content="Personal tracker for flat & room ads in Geneva / Meyrin.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-view="list">
+
+<header class="topbar">
+  <h1>🏠 Flat Hunt <span>Geneva · Meyrin</span></h1>
+  <div class="stats" id="stats"></div>
+  <div class="actions">
+    <button id="btn-add" class="primary">+ Add listing</button>
+    <div class="menu-wrap">
+      <button id="btn-menu" class="icon" aria-label="More actions" aria-haspopup="true">⋯</button>
+      <div class="menu" id="menu" hidden>
+        <button data-act="export">💾 Export backup (JSON)</button>
+        <button data-act="import">📂 Import backup…</button>
+        <button data-act="ref">📍 Set reference point…</button>
+        <button data-act="clear" class="danger">🗑 Delete all data</button>
+        <p class="menu-note" id="menu-note"></p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="sidebar">
+    <div class="filters">
+      <input type="search" id="f-text" placeholder="Search title, address, notes…">
+      <div class="row">
+        <select id="f-status" aria-label="Status filter"><option value="">All statuses</option></select>
+        <select id="f-type" aria-label="Type filter"><option value="">All types</option></select>
+      </div>
+      <div class="row">
+        <input type="number" id="f-maxrent" min="0" step="50" placeholder="Max CHF (total)" aria-label="Maximum total rent">
+        <select id="f-sort" aria-label="Sort">
+          <option value="updated">Recently updated</option>
+          <option value="rent">Cheapest first</option>
+          <option value="rating">Best rated</option>
+          <option value="distance">Closest to ref. point</option>
+          <option value="followup">Follow-ups first</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="f-hide-closed" checked> Hide rejected / not interested</label>
+    </div>
+    <ul id="list" class="list"></ul>
+
+    <!-- Editor overlays the list -->
+    <section class="editor" id="editor" aria-label="Listing editor">
+      <form id="form" autocomplete="off" novalidate>
+        <div class="editor-head">
+          <h2 id="editor-title">New listing</h2>
+          <button type="button" class="icon" data-close aria-label="Close">✕</button>
+        </div>
+
+        <fieldset>
+          <legend>The place</legend>
+          <label class="full">Title *
+            <input name="title" required placeholder="e.g. Room in 3-person flat, Meyrin-Village">
+          </label>
+          <div class="full addr">
+            <label>Address
+              <input name="address" placeholder="Street & number, postcode, town">
+            </label>
+            <button type="button" id="btn-geocode">Find</button>
+          </div>
+          <div id="geo-results" class="geo-results full"></div>
+          <div class="full loc">
+            <span id="loc-text">No pin yet</span>
+            <button type="button" id="btn-pick" class="link">Pick on map</button>
+          </div>
+          <label>Type <select name="type"></select></label>
+          <label>Furnished
+            <select name="furnished">
+              <option value="">?</option><option value="yes">Yes</option>
+              <option value="partly">Partly</option><option value="no">No</option>
+            </select>
+          </label>
+          <label>Rent (CHF/month) <input name="rent" type="number" min="0" step="10" inputmode="numeric"></label>
+          <label>Charges (CHF) <input name="charges" type="number" min="0" step="10" inputmode="numeric"></label>
+          <label>Size (m²) <input name="size" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label>Rooms <input name="rooms" type="number" min="0" step="0.5" inputmode="decimal"></label>
+          <label>Available from <input name="available" type="date"></label>
+          <label>Lease / duration <input name="lease" placeholder="e.g. 6 months, sublet"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>The ad</legend>
+          <label class="full">Link to ad <input name="url" inputmode="url" placeholder="https://…"></label>
+          <label>Source <select name="source"></select></label>
+          <div class="field">
+            <span class="field-label">My rating</span>
+            <div class="stars" id="stars" role="radiogroup" aria-label="Rating"></div>
+            <input type="hidden" name="rating">
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Contact</legend>
+          <label>Status <select name="status"></select></label>
+          <label>Contacted via <select name="contactChannel"></select></label>
+          <label>Landlord / contact <input name="contactName" placeholder="Name"></label>
+          <label>Phone / email <input name="contactInfo"></label>
+          <label>First contacted <input name="contactedOn" type="date"></label>
+          <label>Follow up on <input name="followUp" type="date"></label>
+          <label class="full">Viewing <input name="viewingAt" type="datetime-local"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Roommates</legend>
+          <label>How many <input name="roommates" type="number" min="0" step="1" inputmode="numeric"></label>
+          <span></span>
+          <label class="full">About them
+            <textarea name="roommatesNotes" rows="2" placeholder="Ages, jobs, languages, vibe…"></textarea>
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Pros &amp; cons <small>(one per line)</small></legend>
+          <label class="pro-label">Pros <textarea name="pros" rows="4" placeholder="Close to tram 14&#10;Balcony"></textarea></label>
+          <label class="con-label">Cons <textarea name="cons" rows="4" placeholder="No washing machine&#10;Only 6 months"></textarea></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Notes</legend>
+          <label class="full"><textarea name="notes" rows="3" aria-label="Notes"></textarea></label>
+        </fieldset>
+
+        <div class="editor-foot">
+          <button type="button" id="btn-delete" class="danger">Delete</button>
+          <span class="spacer"></span>
+          <button type="button" data-close>Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </section>
+  </aside>
+
+  <div id="map"></div>
+</main>
+
+<nav class="mobile-tabs">
+  <button data-view="list">☰ List</button>
+  <button data-view="map">🗺 Map</button>
+</nav>
+
+<div class="pick-banner" id="pick-banner">Tap the map where the flat is · <button type="button" id="btn-pick-cancel" class="link">cancel</button></div>
+<input type="file" id="import-file" accept="application/json,.json" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
